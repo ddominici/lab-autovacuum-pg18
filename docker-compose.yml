@@ -1,0 +1,35 @@
+# Lab: come rompere l'autovacuum di PostgreSQL 18
+# Avvio:   docker compose up -d
+# Psql:    docker compose exec pg psql -U postgres -d lab
+services:
+  pg:
+    image: postgres:18
+    container_name: pg18-autovacuum-lab
+    environment:
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    ports:
+      - "55432:5432"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./scenari:/scenari:ro
+    command:
+      - postgres
+      # autovacuum "nervoso": controlla ogni 5 secondi, così vediamo subito gli effetti
+      - -c
+      - autovacuum_naptime=5s
+      # logga OGNI esecuzione di autovacuum (e ogni skip per lock)
+      - -c
+      - log_autovacuum_min_duration=0
+      # serve per lo scenario 3 (prepared transaction orfana)
+      - -c
+      - max_prepared_transactions=10
+      # PG18: tempo passato in throttling visibile in pg_stat_progress_vacuum.delay_time
+      - -c
+      - track_cost_delay_timing=on
+      - -c
+      - log_line_prefix=%m [%p] %q%a
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lab"]
+      interval: 3s
+      retries: 20
